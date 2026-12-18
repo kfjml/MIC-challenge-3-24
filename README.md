@@ -2,7 +2,7 @@
 
 We set up a simulated scanning electron microscope (SEM) by nudging it by known amounts, fitting a physical probe model to how the images change, and planning the dose from the Rose criterion. No focus sweeps and no trial exposures.
 
-**Submitted solver:** `rose_adaptive` ([sem_s1/solvers/rose_adaptive.py](sem_s1/solvers/rose_adaptive.py)) · **Two-page summary:** [MIC-challenge-3-24_Report.pdf](MIC-challenge-3-24_Report.pdf) · **Video (2 min, subtitles):** [docs/video/MIC-challenge-3-24_Video.mp4](docs/video/MIC-challenge-3-24_Video.mp4) · **Check it yourself:** [Test it yourself](#test-it-yourself)
+**Submitted solver:** `rose_adaptive` ([sem_s1/solvers/rose_adaptive.py](sem_s1/solvers/rose_adaptive.py)) · **Two-page summary:** [MIC-challenge-3-24_Report.pdf](MIC-challenge-3-24_Report.pdf) · **Video (2 min, subtitles):** [docs/video/MIC-challenge-3-24_Video.mp4](docs/video/MIC-challenge-3-24_Video.mp4) · **Check it yourself:** [Test it yourself](#test-it-yourself) · **Added after submission, before the hackathon deadline:** [the same method on the EDMORE twin server (option A)](#option-a-added-after-submission-before-the-hackathon-deadline)
 
 Everything here runs on the challenge's **digital twin**: a simulator of a ZEISS GeminiSEM 500 that answers the same SmartSEM remote-control calls as the real instrument. Nothing has been tested on a real microscope.
 
@@ -48,7 +48,7 @@ The controller never searches. It changes the instrument by **known** amounts an
    **Guard:** if the coarse and fine focus disagree by more than 0.45 µm, |A1| > 0.70 µm, or a standard error is too large, the controller takes one more pair at ±0.35 µm and refits. This happened in 30 % of held-out runs (profile A).
 3. **Correct.** Set WD to the fitted focus. Make one stigmator step from the inverse of the stigmator response matrix (µm of A1 per % of stigmator). After the probe current changes, apply a small predicted refocus for spherical aberration.
    *Measures:* nothing new. *Uses:* the fit and the profile's stigmator matrix.
-4. **Expose.** The **Rose criterion** (Rose 1948): with shot noise, a pixel that receives n electrons fluctuates by √n, so CNR = K·√n. K is a contrast constant of specimen and detector, fixed per task. For CNR ≥ 5 with a 20 % margin, n = (6/K)². The current needed at dwell t is n·e/t. The controller picks the fastest scan rate whose current stays inside the profile's limit, sets the current, reads it back, and lengthens the dwell if the readback is low. Pixel = d_target/2.4, inside the allowed d_target/3 to d_target/2.
+4. **Expose.** The **Rose criterion** (Albert Rose, 1948; not to be confused with the electron optician Harald Rose): with shot noise, a pixel that receives n electrons fluctuates by √n, so CNR = K·√n. K is a contrast constant of specimen and detector, fixed per task. For CNR ≥ 5 with a 20 % margin, n = (6/K)². The current needed at dwell t is n·e/t. The controller picks the fastest scan rate whose current stays inside the profile's limit, sets the current, reads it back, and lengthens the dwell if the readback is low. Pixel = d_target/2.4, inside the allowed d_target/3 to d_target/2.
    *Measures:* the probe current readback. *Pins down:* dwell time and scan rate.
 
 ![Five simulated images from one run. Coarse pair at WD -6 and +6 µm, 20 nm pixels: heavily blurred. Fine pair at -0.6 and +0.6 µm, 3 nm pixels: particles visible, blur stretched in different directions. Final S1-a frame at 0.8 nm pixels: sharp gold particles on carbon.](docs/figures/micrographs.png)
@@ -62,7 +62,7 @@ The controller never searches. It changes the instrument by **known** amounts an
 One full run (S1-a, seed 0, profile A) is 32 SmartSEM calls and 1.025 s of simulated time. [docs/video/call_log.txt](docs/video/call_log.txt) lists every call, its value and the twin's answer.
 
 **Two instrument profiles.** A **profile** is one YAML file with every tool-specific number: current limits, scan timing, stigmator matrix, convergence angle. The same code runs with either one.
-- **A, twin** ([gemini500_twin.yaml](sem_s1/config/gemini500_twin.yaml)): probe current up to 30 nA (our cap; the twin allows more). Reads twin-only values (`AP_TWIN_ALPHA`, `AP_TWIN_CS`, `AP_PROBE_SIZE`).
+- **A, twin** ([gemini500_twin.yaml](sem_s1/config/gemini500_twin.yaml)): probe current up to 30 nA (our cap; the in-process harness allows more). Reads twin-only values (`AP_TWIN_ALPHA`, `AP_TWIN_CS`, `AP_PROBE_SIZE`).
 - **B, real-tool currents, twin optics** ([gemini500_real.yaml](sem_s1/config/gemini500_real.yaml)): only the currents measured on the real GeminiSEM 500 (8.67 nA at 15 kV, 5.06 nA at 5 kV). Convergence angle and stigmator matrix measured by `sem_s1.calibrate` on twin images. No twin-only readbacks. One stigmator verification pair when |A1| > 0.4 µm.
 
 ## Results
@@ -97,6 +97,10 @@ A **seed** fixes one random instrument state (start focus, astigmatism, specimen
 **Focus fit on images with a known answer.** On 12 synthetic image pairs with known focus and astigmatism (up to ±0.4 µm), the fit's focus error is 5.4 nm median and 11.6 nm maximum. The A1 error is 16 nm median and 46 nm maximum ([tests/validate_focus_model.py](tests/validate_focus_model.py)).
 
 **Ablations** (tuning seeds, [results/ablations/](results/ablations/)): without the guard, 2/70 S1-a runs fail (seeds 10 and 15). Full spherical-aberration refocus (factor 1 instead of 0.5) raises the worst S1-a d50 from 1.62 nm to 1.84 nm. A CNR margin of 1.1 instead of 1.2 saves no time. Profile B without the stigmator verification pair fails S1-a seeds 93 and 139.
+
+## Option A (added after submission, before the hackathon deadline)
+
+The same analytical core also runs on the challenge's default backend, the EDMORE twin server (option A): 900/900 runs passed on held-out seeds 700-999, mean score 0.960, and 300/300 with stigmator and alignments carried over from the previous run. The main changes: a Gaussian instead of a disc probe model, two column alignments measured from image shifts, and a table of the convergence angle against probe current. Code, results and limits are in [option_a/](option_a/README.md). The submitted solver and the results above are unchanged; option A scores use different time accounting and are not comparable to them.
 
 ## Where machine learning fits
 
@@ -188,7 +192,7 @@ python -m sem_s1.calibrate --kv 15 --out my_runs/my_tool_15kV.yaml
 ## Limits
 
 - **Everything is simulated** on the GeminiSEM 500 digital twin. Nothing has been tested on a real microscope.
-- **Simulator backend.** All scores come from the official scorer on the challenge's in-process harness (option B), whose clock charges a fixed cost per action.
+- **Simulator backend.** All scores above come from the official scorer on the challenge's in-process harness (option B), whose clock charges a fixed cost per action. The option A version in [option_a/](option_a/README.md) was added after submission, before the hackathon deadline.
 - **Same model family.** The fit uses a probe model of the same family as the twin's, so the scores do not measure robustness to model error.
 - **Resolution and CNR are not measured on our image.** "Resolution" as scored is the twin's probe diameter d50. Our controller measures no CNR on the image either: it plans the exposure from the current readback and a contrast constant K fixed per task. The 20 % CNR margin covers a K up to 17 % lower than assumed (1/1.2); a larger error would fail the CNR check.
 - **Simulated time is not real time.** The twin charges 0.05 s per WD move, 0.2 s per current change, and no command latency or settling. On a real tool, overheads would be larger and the relative saving smaller.
@@ -204,7 +208,6 @@ python -m sem_s1.calibrate --kv 15 --out my_runs/my_tool_15kV.yaml
 | Limit | Next step | Experiment that would settle it |
 |:--|:--|:--|
 | Only simulated | Run profile B on the real GeminiSEM 500 | Gold-on-carbon standard, 20 random start states per task; measure resolution on the image (edge or FRC) and CNR on the image |
-| One simulator backend | Run on the EDMORE twin server (option A) | Seeds 70-199 with the frozen code; compare pass rate and wall-clock time |
 | Same model family | Fit with a mismatched probe | Twin with source size, chromatic and diffraction terms the fit does not have; report pass rate and focus error |
 | Held-out seeds not blind | Fresh seeds | Freeze code and settings, run seeds 200-399 once, report as is |
 | K fixed per task, no CNR on the image | Measure K in situ | Estimate signal and noise from the focus pairs; compare with the scorer's CNR over all seeds |
@@ -227,6 +230,7 @@ python -m sem_s1.calibrate --kv 15 --out my_runs/my_tool_15kV.yaml
 | [results/](results/), [results/ablations/](results/ablations/) | per-run CSVs of every reported run |
 | [tests/](tests/) | unit tests, end-to-end test, synthetic focus-fit validation |
 | [docs/](docs/) | figures and their scripts, [DETAILS.md](docs/DETAILS.md), video sources, report build |
+| [option_a/](option_a/README.md) | added after submission, before the hackathon deadline: the same method on the EDMORE twin server (code, results, how to run) |
 | [MLM3_Challenges/](MLM3_Challenges/), [EDMORE/](EDMORE/) | official harness and twin, copies for standalone use (see [SOURCES](SOURCES) and each NOTICE) |
 
 ## Use it on another microscope
@@ -244,5 +248,5 @@ The vendored [MLM3_Challenges/](MLM3_Challenges/) (Christoph T. Koch) and [EDMOR
 
 ## References
 
-- A. Rose, "The sensitivity performance of the human eye on an absolute scale", *Journal of the Optical Society of America* **38**, 196-208 (1948).
+- Albert Rose, "The sensitivity performance of the human eye on an absolute scale", *Journal of the Optical Society of America* **38**, 196-208 (1948).
 - J. I. Goldstein, D. E. Newbury, J. R. Michael, N. W. M. Ritchie, J. H. J. Scott, D. C. Joy, *Scanning Electron Microscopy and X-Ray Microanalysis*, 4th ed., Springer, New York (2018). Source of the threshold-current (Rose) equation for SEM imaging.
